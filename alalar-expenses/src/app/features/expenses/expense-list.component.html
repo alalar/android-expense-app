@@ -1,0 +1,152 @@
+<header class="top-bar">
+  <div>
+    <h2>{{ 'LIST.TITLE' | transloco }}</h2>
+    @if (sync.isSyncing()) {
+      <small class="sync-badge">{{ 'LIST.SYNCING' | transloco }}</small>
+    }
+  </div>
+
+  <div class="top-actions">
+    <button class="btn-lang" (click)="toggleLang()">{{ currentLang().toUpperCase() }}</button>
+    <button class="btn-icon" (click)="sync.pullFromGoogleSheets()" title="Sincronizar">↻</button>
+    <button class="btn-icon" (click)="auth.logout()" title="Salir">⎋</button>
+  </div>
+</header>
+
+<!-- CABECERA DE FILTROS -->
+<section class="filters-box">
+  <div class="filters-header" (click)="showFilters.set(!showFilters())">
+    <span>🔍 {{ 'LIST.FILTERS' | transloco }}</span>
+    <button type="button" class="btn-link" (click)="resetFilters($event)">
+      {{ 'LIST.CLEAR_FILTERS' | transloco }}
+    </button>
+  </div>
+
+  @if (showFilters()) {
+    <div class="filters-grid">
+      <!-- Filtro Tipo de Gasto -->
+      <div class="filter-group">
+        <label>{{ 'LIST.CATEGORY' | transloco }}</label>
+        <select [ngModel]="filterCategory()" (ngModelChange)="filterCategory.set($event)">
+          <option value="ALL">{{ 'LIST.ALL_CATEGORIES' | transloco }}</option>
+          @for (cat of categories; track cat) {
+            <option [value]="cat">{{ 'CATEGORIES.' + cat | transloco }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Filtro Fecha -->
+      <div class="filter-group">
+        <label>{{ 'LIST.DATE_FILTER' | transloco }}</label>
+        <select [ngModel]="dateMode()" (ngModelChange)="dateMode.set($event)">
+          <option value="NONE">{{ 'LIST.MODE_NONE' | transloco }}</option>
+          <option value="FROM">{{ 'LIST.MODE_FROM' | transloco }}</option>
+          <option value="TO">{{ 'LIST.MODE_TO' | transloco }}</option>
+          <option value="BETWEEN">{{ 'LIST.MODE_BETWEEN' | transloco }}</option>
+        </select>
+
+        @if (dateMode() === 'FROM' || dateMode() === 'BETWEEN') {
+          <input type="date" [ngModel]="dateFrom()" (ngModelChange)="dateFrom.set($event)" />
+        }
+        @if (dateMode() === 'TO' || dateMode() === 'BETWEEN') {
+          <input type="date" [ngModel]="dateTo()" (ngModelChange)="dateTo.set($event)" />
+        }
+      </div>
+
+      <!-- Filtro Cantidad -->
+      <div class="filter-group">
+        <label>{{ 'LIST.AMOUNT_FILTER' | transloco }}</label>
+        <select [ngModel]="amountMode()" (ngModelChange)="amountMode.set($event)">
+          <option value="NONE">{{ 'LIST.MODE_NONE' | transloco }}</option>
+          <option value="GT">{{ 'LIST.MODE_GT' | transloco }}</option>
+          <option value="LT">{{ 'LIST.MODE_LT' | transloco }}</option>
+          <option value="BETWEEN">{{ 'LIST.MODE_BETWEEN' | transloco }}</option>
+        </select>
+
+        @if (amountMode() === 'GT' || amountMode() === 'BETWEEN') {
+          <input type="number" step="0.01" placeholder="Min €" [ngModel]="amountMin()" (ngModelChange)="amountMin.set($event)" />
+        }
+        @if (amountMode() === 'LT' || amountMode() === 'BETWEEN') {
+          <input type="number" step="0.01" placeholder="Max €" [ngModel]="amountMax()" (ngModelChange)="amountMax.set($event)" />
+        }
+      </div>
+    </div>
+  }
+</section>
+
+<!-- RESUMEN TOTAL FILTRADO -->
+<div class="summary-strip">
+  <span>{{ 'LIST.TOTAL_SHOWN' | transloco }} ({{ filteredExpenses().length }}):</span>
+  <strong>{{ totalShown() | currency:'EUR' }}</strong>
+</div>
+
+<!-- LISTADO DE ÚLTIMOS 50 GASTOS -->
+<main class="expense-list">
+  @for (item of filteredExpenses(); track item.uuid) {
+    <article class="expense-card" [routerLink]="['/expenses', item.uuid]">
+      <div class="expense-info">
+        @if (item.lugar) {
+          <span class="merchant-title">{{ item.lugar }}</span>
+        }
+        <span class="cat-badge">{{ 'CATEGORIES.' + item.tipoGasto | transloco }}</span>
+        <span class="date-text">{{ item.fecha }} · {{ item.hora }}</span>
+        @if (item.notas) {
+          <p class="notes-text">{{ item.notas }}</p>
+        }
+      </div>
+
+      <div class="expense-right">
+        <div class="expense-amount">
+          <strong>{{ item.gastoTotal | currency:'EUR' }}</strong>
+          @if (item.personasDividir > 1) {
+            <small>÷ {{ item.personasDividir }} ({{ (item.gastoTotal / item.personasDividir) | currency:'EUR' }})</small>
+          }
+          <span class="status-dot" [class.synced]="item.sincronizado === 1">
+            {{ item.sincronizado === 1 ? '☁️' : '⏳' }}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          class="btn-delete-card"
+          (click)="askDeleteExpense($event, item)"
+          [title]="'LIST.DELETE_BTN' | transloco"
+        >
+          🗑️
+        </button>
+      </div>
+    </article>
+  } @empty {
+    <p class="empty-msg">{{ 'LIST.EMPTY' | transloco }}</p>
+  }
+</main>
+
+<!-- BOTÓN DESTACADO AÑADIR GASTO -->
+<a routerLink="/expenses/new" class="fab-add">
+  {{ 'LIST.ADD_BTN' | transloco }}
+</a>
+
+<!-- MODAL DE CONFIRMACIÓN DE BORRADO -->
+@if (expenseToDelete(); as target) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <h3>🗑️ {{ 'LIST.DELETE_MODAL_TITLE' | transloco }}</h3>
+      <p class="modal-desc">
+        {{ 'LIST.DELETE_CONFIRM_MSG' | transloco }}
+      </p>
+      <div class="delete-preview">
+        <strong>{{ target.lugar || ('CATEGORIES.' + target.tipoGasto | transloco) }}</strong>
+        <span>{{ target.fecha }} · {{ target.gastoTotal | currency:'EUR' }}</span>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-cancel" (click)="cancelDelete()" [disabled]="deleting()">
+          {{ 'LIST.CANCEL_BTN' | transloco }}
+        </button>
+        <button type="button" class="btn-modal-danger" (click)="confirmDelete()" [disabled]="deleting()">
+          {{ 'LIST.DELETE_CONFIRM_BTN' | transloco }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

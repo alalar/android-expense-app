@@ -1,0 +1,133 @@
+<header class="detail-header">
+  <a routerLink="/expenses" class="back-btn">← {{ 'DETAIL.BACK_BTN' | transloco }}</a>
+  <h2>{{ (isNew() ? 'DETAIL.NEW_TITLE' : 'DETAIL.EDIT_TITLE') | transloco }}</h2>
+</header>
+
+<form class="detail-form" (ngSubmit)="save()">
+  <!-- SECCIÓN FOTO Y GEMINI AI -->
+  <div class="photo-section">
+    <div class="photo-actions">
+      <button type="button" class="btn-camera" (click)="takePhotoAndAnalyze()">
+        📷 {{ 'DETAIL.PHOTO_BTN' | transloco }}
+      </button>
+
+      <button type="button" class="btn-key" (click)="openApiKeyModal(false)" [title]="'DETAIL.API_KEY_BTN' | transloco">
+        🔑 {{ gemini.hasApiKey() ? '✓' : '!' }}
+      </button>
+    </div>
+
+    @if (!gemini.hasApiKey()) {
+      <small class="key-warning" (click)="openApiKeyModal(false)">
+        {{ 'DETAIL.API_KEY_MISSING' | transloco }}
+      </small>
+    }
+
+    @if (gemini.isAnalyzing()) {
+      <div class="ai-banner">✨ {{ 'DETAIL.AI_READING' | transloco }}</div>
+    }
+
+    @if (loadingDrivePhoto()) {
+      <div class="ai-banner">{{ 'DETAIL.LOADING_PHOTO' | transloco }}</div>
+    }
+
+    @if (photoPreviewUrl()) {
+      <img [src]="photoPreviewUrl()" alt="Ticket" class="receipt-preview" />
+    }
+  </div>
+
+  <!-- CAMPOS DEL GASTO -->
+  <div class="field">
+    <label>{{ 'DETAIL.MERCHANT' | transloco }}</label>
+    <input type="text" name="lugar" [ngModel]="lugar()" (ngModelChange)="lugar.set($event)" required />
+  </div>
+
+  <div class="row-2">
+    <div class="field">
+      <label>{{ 'DETAIL.DATE' | transloco }}</label>
+      <input type="date" name="fecha" [ngModel]="fecha()" (ngModelChange)="fecha.set($event)" required />
+    </div>
+
+    <div class="field">
+      <label>{{ 'DETAIL.TIME' | transloco }}</label>
+      <input type="time" name="hora" [ngModel]="hora()" (ngModelChange)="hora.set($event)" required />
+    </div>
+  </div>
+
+  <div class="field">
+    <label>{{ 'DETAIL.CATEGORY' | transloco }}</label>
+    <select name="tipoGasto" [ngModel]="tipoGasto()" (ngModelChange)="tipoGasto.set($event)">
+      @for (cat of categories; track cat) {
+        <option [value]="cat">{{ 'CATEGORIES.' + cat | transloco }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="row-2">
+    <div class="field">
+      <label>{{ 'DETAIL.TOTAL' | transloco }} (€)</label>
+      <input type="number" step="0.01" min="0" name="gastoTotal" [ngModel]="gastoTotal()" (ngModelChange)="gastoTotal.set(+$event)" required />
+    </div>
+
+    <div class="field">
+      <label>{{ 'DETAIL.TAX' | transloco }} (€)</label>
+      <input type="number" step="0.01" min="0" name="impuestos" [ngModel]="impuestos()" (ngModelChange)="impuestos.set(+$event)" />
+    </div>
+  </div>
+    <div class="row-2">
+        <div class="field">
+        <label>{{ 'DETAIL.PEOPLE' | transloco }}</label>
+        <input type="number" min="1" step="1" name="personasDividir" [ngModel]="personasDividir()" (ngModelChange)="personasDividir.set(+$event || 1)" required />
+        </div>
+
+        <div class="field">
+        <label>{{ 'DETAIL.PER_PERSON' | transloco }}</label>
+        <input type="text" [value]="amountPerPerson() | currency:'EUR'" readonly class="readonly-input" />
+        </div>
+    </div>
+
+  <div class="field">
+    <label>{{ 'DETAIL.NOTES' | transloco }}</label>
+    <input type="text" name="notas" [ngModel]="notas()" (ngModelChange)="notas.set($event)" />
+  </div>
+
+  <button type="submit" class="btn-save" [disabled]="saving()">
+    {{ 'DETAIL.SAVE_BTN' | transloco }}
+  </button>
+</form>
+
+<!-- MODAL CONFIGURACIÓN API KEY GEMINI -->
+@if (showApiKeyModal()) {
+  <div class="modal-backdrop" (click)="closeApiKeyModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <h3>🔑 {{ 'DETAIL.API_KEY_MODAL_TITLE' | transloco }}</h3>
+      <p class="modal-desc">{{ 'DETAIL.API_KEY_PROMPT' | transloco }}</p>
+
+      <div class="key-input-wrapper">
+        <input
+          [type]="showApiKeyText() ? 'text' : 'password'"
+          [ngModel]="apiKeyInput()"
+          (ngModelChange)="apiKeyInput.set($event)"
+          placeholder="AIzaSy..."
+          autocomplete="off"
+        />
+        <button type="button" class="btn-toggle-eye" (click)="showApiKeyText.set(!showApiKeyText())">
+          {{ showApiKeyText() ? '🙈' : '👁️' }}
+        </button>
+      </div>
+
+      <div class="modal-actions">
+        @if (gemini.hasApiKey()) {
+          <button type="button" class="btn-modal-delete" (click)="clearApiKey()">
+            {{ 'DETAIL.API_KEY_CLEAR' | transloco }}
+          </button>
+        }
+        <button type="button" class="btn-modal-cancel" (click)="closeApiKeyModal()">
+          {{ 'DETAIL.CANCEL_BTN' | transloco }}
+        </button>
+        <button type="button" class="btn-modal-save" (click)="saveApiKey()">
+          {{ 'DETAIL.API_KEY_SAVE' | transloco }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

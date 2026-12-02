@@ -1,0 +1,65 @@
+{
+  "APP_NAME": "Alalar Expenses",
+  "LOGIN": {
+    "SUBTITLE": "Control de gastos sincronizado con tu Google Drive y Sheets",
+    "BTN_GOOGLE": "Continuar con Google",
+    "LOADING": "Conectando y sincronizando datos..."
+  },
+  "LIST": {
+    "TITLE": "Últimos gastos",
+    "ADD_BTN": "+ Añadir gasto",
+    "FILTERS": "Filtros",
+    "CLEAR_FILTERS": "Limpiar",
+    "CATEGORY": "Tipo de gasto",
+    "ALL_CATEGORIES": "Todos",
+    "DATE_FILTER": "Filtro por fecha",
+    "AMOUNT_FILTER": "Filtro por importe (€)",
+    "MODE_NONE": "Sin filtro",
+    "MODE_FROM": "Desde",
+    "MODE_TO": "Hasta",
+    "MODE_BETWEEN": "Entre",
+    "MODE_GT": "Mayor que (>)",
+    "MODE_LT": "Menor que (<)",
+    "EMPTY": "No hay gastos que coincidan con los filtros.",
+    "TOTAL_SHOWN": "Total mostrado",
+    "SYNCING": "Sincronizando..."
+  },
+  "DETAIL": {
+    "NEW_TITLE": "Nuevo gasto",
+    "EDIT_TITLE": "Detalle del gasto",
+    "MERCHANT": "Comercio / Lugar",
+    "DATE": "Fecha",
+    "TIME": "Hora",
+    "CATEGORY": "Tipo de gasto",
+    "TOTAL": "Importe total",
+    "TAX": "Impuestos / IVA",
+    "PEOPLE": "Dividir entre (personas)",
+    "PER_PERSON": "Importe por persona",
+    "NOTES": "Notas",
+    "PHOTO_BTN": "Hacer foto / Subir ticket",
+    "AI_READING": "Analizando ticket con Gemini AI...",
+    "LOADING_PHOTO": "Cargando ticket desde Google Drive...",
+    "SAVE_BTN": "Guardar gasto",
+    "BACK_BTN": "Volver"
+  },
+  "CATEGORIES": {
+    "FOOD": "Comida / Restaurante",
+    "PARKING": "Parking",
+    "FLIGHT": "Vuelo",
+    "HOTEL": "Hotel",
+    "TRANSPORT": "Transporte",
+    "OTHER": "Otros"
+  },
+    "API_KEY_BTN": "Configurar API Key de Gemini",
+    "API_KEY_MODAL_TITLE": "API Key de Google Gemini",
+    "API_KEY_MISSING": "API Key de Gemini no configurada (pulsa aquí para añadirla)",
+    "API_KEY_PROMPT": "Introduce tu clave de Google AI Studio. Se guardará únicamente en la memoria local de este dispositivo.",
+    "API_KEY_SAVE": "Guardar",
+    "API_KEY_CLEAR": "Borrar",
+    "CANCEL_BTN": "Cancelar",
+    "DELETE_BTN": "Eliminar gasto",
+    "DELETE_MODAL_TITLE": "Eliminar gasto",
+    "DELETE_CONFIRM_MSG": "¿Seguro que quieres eliminar este gasto? Se borrará también su foto en Google Drive y su fila en Google Sheets.",
+    "DELETE_CONFIRM_BTN": "Sí, eliminar"
+
+}
