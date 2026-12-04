@@ -11,27 +11,27 @@
         📷 {{ 'DETAIL.PHOTO_BTN' | transloco }}
       </button>
 
-      <button type="button" class="btn-key" (click)="openApiKeyModal(false)" [title]="'DETAIL.API_KEY_BTN' | transloco">
-        🔑 {{ gemini.hasApiKey() ? '✓' : '!' }}
+      <button type="button" class="btn-key" (click)="openApiKeyModal()" [title]="'DETAIL.API_KEY_BTN' | transloco">
+        🔑 {{ gemini.hasCustomApiKey() ? '✓' : gemini.remainingFreePhotos() }}
       </button>
     </div>
 
-    @if (!gemini.hasApiKey()) {
-      <small class="key-warning" (click)="openApiKeyModal(false)">
-        {{ 'DETAIL.API_KEY_MISSING' | transloco }}
-      </small>
+    <!-- MENSAJE EN LA MISMA POSICIÓN CUANDO SE AGOTA EL LÍMITE DIARIO -->
+    @if (gemini.isFreeLimitReached()) {
+    <small class="key-warning" (click)="openApiKeyModal()">
+      ⚠️ {{ 'DETAIL.FREE_LIMIT_REACHED' | transloco }}
+    </small>
     }
 
     @if (gemini.isAnalyzing()) {
-      <div class="ai-banner">✨ {{ 'DETAIL.AI_READING' | transloco }}</div>
+    <div class="ai-banner">✨ {{ 'DETAIL.AI_READING' | transloco }}</div>
     }
 
     @if (loadingDrivePhoto()) {
-      <div class="ai-banner">{{ 'DETAIL.LOADING_PHOTO' | transloco }}</div>
+    <div class="ai-banner">{{ 'DETAIL.LOADING_PHOTO' | transloco }}</div>
     }
-
     @if (photoPreviewUrl()) {
-      <img [src]="photoPreviewUrl()" alt="Ticket" class="receipt-preview" />
+    <img [src]="photoPreviewUrl()" alt="Ticket" class="receipt-preview" (click)="showFullImage.set(true)" />
     }
   </div>
 
@@ -57,7 +57,7 @@
     <label>{{ 'DETAIL.CATEGORY' | transloco }}</label>
     <select name="tipoGasto" [ngModel]="tipoGasto()" (ngModelChange)="tipoGasto.set($event)">
       @for (cat of categories; track cat) {
-        <option [value]="cat">{{ 'CATEGORIES.' + cat | transloco }}</option>
+      <option [value]="cat">{{ 'CATEGORIES.' + cat | transloco }}</option>
       }
     </select>
   </div>
@@ -65,69 +65,135 @@
   <div class="row-2">
     <div class="field">
       <label>{{ 'DETAIL.TOTAL' | transloco }} (€)</label>
-      <input type="number" step="0.01" min="0" name="gastoTotal" [ngModel]="gastoTotal()" (ngModelChange)="gastoTotal.set(+$event)" required />
+      <input type="number" step="0.01" min="0" name="gastoTotal" [ngModel]="gastoTotal()"
+        (ngModelChange)="gastoTotal.set(+$event)" required />
     </div>
 
     <div class="field">
       <label>{{ 'DETAIL.TAX' | transloco }} (€)</label>
-      <input type="number" step="0.01" min="0" name="impuestos" [ngModel]="impuestos()" (ngModelChange)="impuestos.set(+$event)" />
+      <input type="number" step="0.01" min="0" name="impuestos" [ngModel]="impuestos()"
+        (ngModelChange)="impuestos.set(+$event)" />
     </div>
   </div>
-    <div class="row-2">
-        <div class="field">
-        <label>{{ 'DETAIL.PEOPLE' | transloco }}</label>
-        <input type="number" min="1" step="1" name="personasDividir" [ngModel]="personasDividir()" (ngModelChange)="personasDividir.set(+$event || 1)" required />
-        </div>
+  <div class="row-2">
+    <div class="field">
+      <label>{{ 'DETAIL.PEOPLE' | transloco }}</label>
+      <div class="ctrl-stepper">
+        <button type="button" class="btn-stepper" [disabled]="personasDividir() <= 1" (click)="changePeople(-1)"
+          aria-label="Restar persona">
+          −
+        </button>
 
-        <div class="field">
-        <label>{{ 'DETAIL.PER_PERSON' | transloco }}</label>
-        <input type="text" [value]="amountPerPerson() | currency:'EUR'" readonly class="readonly-input" />
-        </div>
+        <span class="stepper-value">{{ personasDividir() }}</span>
+
+        <button type="button" class="btn-stepper" (click)="changePeople(1)" aria-label="Sumar persona">
+          +
+        </button>
+      </div>
     </div>
+
+    <div class="field">
+      <label>{{ 'DETAIL.PER_PERSON' | transloco }}</label>
+      <input type="text" [value]="amountPerPerson() | currency:'EUR'" readonly class="readonly-input" />
+    </div>
+  </div>
+
 
   <div class="field">
     <label>{{ 'DETAIL.NOTES' | transloco }}</label>
-    <input type="text" name="notas" [ngModel]="notas()" (ngModelChange)="notas.set($event)" />
+    <textarea name="notas" rows="3" [ngModel]="notas()" (ngModelChange)="notas.set($event)"></textarea>
   </div>
 
-  <button type="submit" class="btn-save" [disabled]="saving()">
+  <button type="submit" class="btn-save" [disabled]="saving() || deleting() || !isFormValid()">
     {{ 'DETAIL.SAVE_BTN' | transloco }}
   </button>
+
+  @if (!isNew()) {
+  <button type="button" class="btn-delete" [disabled]="saving() || deleting()" (click)="askDeleteExpense()">
+    🗑️ {{ 'DETAIL.DELETE_BTN' | transloco }}
+  </button>
+  }
 </form>
 
-<!-- MODAL CONFIGURACIÓN API KEY GEMINI -->
-@if (showApiKeyModal()) {
-  <div class="modal-backdrop" (click)="closeApiKeyModal()">
-    <div class="modal-card" (click)="$event.stopPropagation()">
-      <h3>🔑 {{ 'DETAIL.API_KEY_MODAL_TITLE' | transloco }}</h3>
-      <p class="modal-desc">{{ 'DETAIL.API_KEY_PROMPT' | transloco }}</p>
+@if (showDeleteModal()) {
+<div class="modal-backdrop" (click)="cancelDelete()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <h3>🗑️ {{ 'LIST.DELETE_MODAL_TITLE' | transloco }}</h3>
+    <p class="modal-desc">
+      {{ 'LIST.DELETE_CONFIRM_MSG' | transloco }}
+    </p>
 
-      <div class="key-input-wrapper">
-        <input
-          [type]="showApiKeyText() ? 'text' : 'password'"
-          [ngModel]="apiKeyInput()"
-          (ngModelChange)="apiKeyInput.set($event)"
-          placeholder="AIzaSy..."
-          autocomplete="off"
-        />
-        <button type="button" class="btn-toggle-eye" (click)="showApiKeyText.set(!showApiKeyText())">
-          {{ showApiKeyText() ? '🙈' : '👁️' }}
-        </button>
-      </div>
-
-      <div class="modal-actions">
-        @if (gemini.hasApiKey()) {
-          <button type="button" class="btn-modal-delete" (click)="clearApiKey()">
-            {{ 'DETAIL.API_KEY_CLEAR' | transloco }}
-          </button>
-        }
-        <button type="button" class="btn-modal-cancel" (click)="closeApiKeyModal()">
-          {{ 'DETAIL.CANCEL_BTN' | transloco }}
-        </button>
-        <button type="button" class="btn-modal-save" (click)="saveApiKey()">
-          {{ 'DETAIL.API_KEY_SAVE' | transloco }}
-        </button>
-      </div>
+    <div class="delete-preview">
+      <strong>{{ lugar() || ('CATEGORIES.' + tipoGasto() | transloco) }}</strong>
+      <span>{{ fecha() }} · {{ gastoTotal() | currency:'EUR' }}</span>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-modal-cancel" (click)="cancelDelete()" [disabled]="deleting()">
+        {{ 'LIST.CANCEL_BTN' | transloco }}
+      </button>
+      <button type="button" class="btn-modal-danger" (click)="confirmDelete()" [disabled]="deleting()">
+        {{ 'LIST.DELETE_CONFIRM_BTN' | transloco }}
+      </button>
     </div>
   </div>
+</div>
+}
+
+
+<!-- MODAL DE CONFIGURACIÓN DE API KEY -->
+@if (showApiKeyModal()) {
+<div class="modal-backdrop" (click)="closeApiKeyModal()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <h3>🔑 {{ 'API_MODAL.TITLE' | transloco }}</h3>
+
+    <p class="modal-desc">
+      {{ 'API_MODAL.SUBTITLE' | transloco }}
+    </p>
+
+    <!-- GUÍA PASO A PASO PARA EL USUARIO -->
+    <div class="instructions-box">
+      <strong>{{ 'API_MODAL.HOW_TO_TITLE' | transloco }}</strong>
+      <ol>
+        <li>
+          {{ 'API_MODAL.STEP_1' | transloco }}
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">
+            Google AI Studio ↗
+          </a>
+        </li>
+        <li>{{ 'API_MODAL.STEP_2' | transloco }}</li>
+        <li>{{ 'API_MODAL.STEP_3' | transloco }}</li>
+        <li>{{ 'API_MODAL.STEP_4' | transloco }}</li>
+      </ol>
+    </div>
+
+    <div class="field">
+      <label>{{ 'API_MODAL.INPUT_LABEL' | transloco }}</label>
+      <input type="password" [ngModel]="apiKeyInput()" (ngModelChange)="apiKeyInput.set($event)"
+        placeholder="AIzaSy..." />
+    </div>
+
+    <div class="modal-actions">
+      @if (gemini.hasCustomApiKey()) {
+      <button type="button" class="btn-modal-delete" (click)="clearApiKey()">
+        {{ 'API_MODAL.DELETE_BTN' | transloco }}
+      </button>
+      }
+      <button type="button" class="btn-modal-cancel" (click)="closeApiKeyModal()">
+        {{ 'API_MODAL.CANCEL_BTN' | transloco }}
+      </button>
+      <button type="button" class="btn-modal-save" [disabled]="!apiKeyInput().trim()" (click)="saveApiKey()">
+        {{ 'API_MODAL.SAVE_BTN' | transloco }}
+      </button>
+    </div>
+  </div>
+</div>
+}
+@if (showFullImage() && photoPreviewUrl()) {
+<div class="fullscreen-viewer" (click)="showFullImage.set(false)">
+  <button type="button" class="btn-close-fullscreen" (click)="showFullImage.set(false)" aria-label="Cerrar">
+    ✕
+  </button>
+
+  <img [src]="photoPreviewUrl()" alt="Ticket completo" class="fullscreen-image" (click)="$event.stopPropagation()" />
+</div>
 }

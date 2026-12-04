@@ -22,7 +22,12 @@
     "MODE_LT": "Menor que (<)",
     "EMPTY": "No hay gastos que coincidan con los filtros.",
     "TOTAL_SHOWN": "Total mostrado",
-    "SYNCING": "Sincronizando..."
+    "SYNCING": "Sincronizando...",
+    "DELETE_BTN": "Eliminar gasto",
+    "DELETE_MODAL_TITLE": "Eliminar gasto",
+    "DELETE_CONFIRM_MSG": "¿Seguro que quieres eliminar este gasto? Se borrará también su foto en Google Drive y su fila en Google Sheets.",
+    "CANCEL_BTN": "Cancelar",
+    "DELETE_CONFIRM_BTN": "Sí, eliminar"
   },
   "DETAIL": {
     "NEW_TITLE": "Nuevo gasto",
@@ -40,7 +45,11 @@
     "AI_READING": "Analizando ticket con Gemini AI...",
     "LOADING_PHOTO": "Cargando ticket desde Google Drive...",
     "SAVE_BTN": "Guardar gasto",
-    "BACK_BTN": "Volver"
+    "BACK_BTN": "Volver",
+    "FREE_LIMIT_REACHED": "Límite diario de fotos gratuitas alcanzado. Pulsa aquí para configurar tu propia clave de Gemini.",
+    "DELETE_BTN": "Eliminar gasto",
+    "DELETE_CONFIRM": "¿Seguro que quieres eliminar este gasto? También se borrará de Google Drive y Sheets.",
+    "API_KEY_BTN": "Configurar API Key de Gemini"
   },
   "CATEGORIES": {
     "FOOD": "Comida / Restaurante",
@@ -50,16 +59,28 @@
     "TRANSPORT": "Transporte",
     "OTHER": "Otros"
   },
-    "API_KEY_BTN": "Configurar API Key de Gemini",
-    "API_KEY_MODAL_TITLE": "API Key de Google Gemini",
-    "API_KEY_MISSING": "API Key de Gemini no configurada (pulsa aquí para añadirla)",
-    "API_KEY_PROMPT": "Introduce tu clave de Google AI Studio. Se guardará únicamente en la memoria local de este dispositivo.",
-    "API_KEY_SAVE": "Guardar",
-    "API_KEY_CLEAR": "Borrar",
-    "CANCEL_BTN": "Cancelar",
-    "DELETE_BTN": "Eliminar gasto",
-    "DELETE_MODAL_TITLE": "Eliminar gasto",
-    "DELETE_CONFIRM_MSG": "¿Seguro que quieres eliminar este gasto? Se borrará también su foto en Google Drive y su fila en Google Sheets.",
-    "DELETE_CONFIRM_BTN": "Sí, eliminar"
-
+  "API_MODAL": {
+    "TITLE": "Configurar clave de Gemini",
+    "SUBTITLE": "La app incluye análisis gratuitos diarios. Para analizar tickets sin límites, usa tu propia clave gratuita de Google.",
+    "HOW_TO_TITLE": "¿Cómo conseguir tu clave gratis?",
+    "STEP_1": "Abre ",
+    "STEP_2": "Inicia sesión con tu cuenta de Google.",
+    "STEP_3": "Pulsa en 'Create API key' (Crear clave de API).",
+    "STEP_4": "Copia el código generado (empieza por AIza...) y pégalo abajo.",
+    "INPUT_LABEL": "Tu Gemini API Key",
+    "SAVE_BTN": "Guardar clave",
+    "DELETE_BTN": "Borrar y usar gratuitas",
+    "CANCEL_BTN": "Cancelar"
+  },
+  
+  "API_KEY_MODAL_TITLE": "API Key de Google Gemini",
+  "API_KEY_MISSING": "API Key de Gemini no configurada (pulsa aquí para añadirla)",
+  "API_KEY_PROMPT": "Introduce tu clave de Google AI Studio. Se guardará únicamente en la memoria local de este dispositivo.",
+  "API_KEY_SAVE": "Guardar",
+  "API_KEY_CLEAR": "Borrar",
+  "CANCEL_BTN": "Cancelar",
+  "DELETE_BTN": "Eliminar gasto",
+  "DELETE_MODAL_TITLE": "Eliminar gasto",
+  "DELETE_CONFIRM_MSG": "¿Seguro que quieres eliminar este gasto? Se borrará también su foto en Google Drive y su fila en Google Sheets.",
+  "DELETE_CONFIRM_BTN": "Sí, eliminar"
 }

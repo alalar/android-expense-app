@@ -13,39 +13,7 @@ import { Expense, ExpenseCategory } from '../../core/models/expense.model';
   standalone: true,
   imports: [RouterLink, FormsModule, CurrencyPipe, TranslocoPipe],
   templateUrl: './expense-list.component.html',
-  styles: [`
-    .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 1rem; background: #1a73e8; color: white; }
-    .top-actions { display: flex; gap: 0.5rem; }
-    .btn-lang, .btn-icon { background: rgba(255,255,255,0.2); border: none; color: white; padding: 0.4rem 0.7rem; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    .filters-box { background: #fff; border-bottom: 1px solid #e0e0e0; padding: 0.8rem 1rem; }
-    .filters-header { display: flex; justify-content: space-between; font-weight: 600; cursor: pointer; }
-    .btn-link { background: none; border: none; color: #1a73e8; cursor: pointer; }
-    .filters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.8rem; margin-top: 0.8rem; }
-    .filter-group { display: flex; flex-direction: column; gap: 0.3rem; }
-    .filter-group select, .filter-group input { padding: 0.45rem; border: 1px solid #ccc; border-radius: 6px; }
-    .summary-strip { display: flex; justify-content: space-between; padding: 0.7rem 1rem; background: #eef3fc; color: #1a73e8; }
-    .expense-list { padding: 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 5.5rem; }
-    .expense-card { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; background: white; padding: 0.9rem; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); cursor: pointer; }
-    .merchant-title { font-weight: 700; color: #111; display: block; font-size: 1rem; }
-    .cat-badge { font-weight: 600; color: #1a73e8; display: block; font-size: 0.85rem; }
-    .date-text { font-size: 0.82rem; color: #666; }
-    .notes-text { margin: 0.2rem 0 0; font-size: 0.85rem; color: #444; }
-    .expense-right { display: flex; align-items: center; gap: 0.7rem; }
-    .expense-amount { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
-    .btn-delete-card { background: #fce8e6; color: #c5221f; border: none; border-radius: 8px; padding: 0.5rem 0.6rem; cursor: pointer; font-size: 1rem; }
-    .empty-msg { text-align: center; color: #777; margin-top: 2rem; }
-    .fab-add { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #1a73e8; color: white; padding: 1rem 1.5rem; border-radius: 50px; text-decoration: none; font-weight: 700; box-shadow: 0 4px 14px rgba(26,115,232,0.4); font-size: 1rem; }
-
-    /* Estilos del Modal */
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 1000; }
-    .modal-card { background: white; border-radius: 14px; padding: 1.3rem; width: 100%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 0.85rem; }
-    .modal-card h3 { margin: 0; font-size: 1.15rem; color: #202124; }
-    .modal-desc { margin: 0; font-size: 0.92rem; color: #5f6368; line-height: 1.4; }
-    .delete-preview { background: #f8f9fa; border-radius: 8px; padding: 0.7rem; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9rem; color: #3c4043; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.3rem; }
-    .btn-modal-cancel { background: #f1f3f4; color: #3c4043; border: none; padding: 0.6rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .btn-modal-danger { background: #d93025; color: white; border: none; padding: 0.6rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
-  `]
+  styleUrl: './expense-list.component.css'
 })
 export class ExpenseListComponent {
   private localDb = inject(LocalDbService);

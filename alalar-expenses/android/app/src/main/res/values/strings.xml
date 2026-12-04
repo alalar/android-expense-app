@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">AlalarExpensesApp</string>
-    <string name="title_activity_main">AlalarExpensesApp</string>
+    <string name="app_name">Alalar Expenses</string>
+    <string name="title_activity_main">Alalar Expenses</string>
     <string name="package_name">com.alalar.expenses</string>
     <string name="custom_url_scheme">com.alalar.expenses</string>
     <string name="server_client_id">594862732751-gh0819v9e8ejs6tsdigb6bbifdnu88u6.apps.googleusercontent.com</string>

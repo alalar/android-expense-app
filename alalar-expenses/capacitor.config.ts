@@ -2,7 +2,7 @@ import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.alalar.expenses',
-  appName: 'AlalarExpensesApp',
+  appName: 'Alalar Expenses',
   webDir: 'dist/alalar-expenses/browser',
   server: {
     androidScheme: 'https'

@@ -16,36 +16,7 @@ import { Expense, ExpenseCategory } from '../../core/models/expense.model';
   standalone: true,
   imports: [FormsModule, RouterLink, CurrencyPipe, TranslocoPipe],
   templateUrl: './expense-detail.component.html',
-  styles: [`
-    .detail-header { display: flex; align-items: center; gap: 1rem; padding: 1rem; background: #1a73e8; color: white; }
-    .back-btn { color: white; text-decoration: none; font-weight: 600; }
-    .detail-form { padding: 1.2rem; display: flex; flex-direction: column; gap: 1rem; max-width: 600px; margin: 0 auto; }
-    .photo-section { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; background: #f8f9fa; padding: 1rem; border-radius: 12px; border: 1px dashed #ccc; }
-    .photo-actions { display: flex; gap: 0.5rem; width: 100%; }
-    .btn-camera { background: #34a853; color: white; border: none; padding: 0.8rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; flex: 1; }
-    .btn-key { background: #f1f3f4; color: #333; border: 1px solid #ccc; padding: 0.8rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .key-warning { color: #d93025; font-size: 0.82rem; cursor: pointer; text-decoration: underline; text-align: center; }
-    .ai-banner { color: #1a73e8; font-weight: 600; font-size: 0.9rem; }
-    .receipt-preview { max-width: 100%; max-height: 280px; border-radius: 8px; object-fit: contain; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-    .field { display: flex; flex-direction: column; gap: 0.3rem; }
-    .field input, .field select { padding: 0.65rem; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
-    .readonly-input { background: #eef3fc; color: #1a73e8; font-weight: 700; cursor: default; }
-    .btn-save { margin-top: 0.5rem; padding: 1rem; background: #1a73e8; color: white; border: none; border-radius: 8px; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
-
-    /* Estilos del Modal */
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 1000; }
-    .modal-card { background: white; border-radius: 14px; padding: 1.3rem; width: 100%; max-width: 420px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 0.9rem; }
-    .modal-card h3 { margin: 0; font-size: 1.15rem; color: #202124; }
-    .modal-desc { margin: 0; font-size: 0.9rem; color: #5f6368; line-height: 1.4; }
-    .key-input-wrapper { display: flex; gap: 0.4rem; }
-    .key-input-wrapper input { flex: 1; padding: 0.65rem; border: 1px solid #ccc; border-radius: 8px; font-size: 0.95rem; font-family: monospace; }
-    .btn-toggle-eye { background: #f1f3f4; border: 1px solid #ccc; border-radius: 8px; padding: 0 0.75rem; cursor: pointer; font-size: 1rem; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.3rem; flex-wrap: wrap; }
-    .btn-modal-cancel { background: #f1f3f4; color: #3c4043; border: none; padding: 0.6rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .btn-modal-save { background: #1a73e8; color: white; border: none; padding: 0.6rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .btn-modal-delete { background: #fce8e6; color: #c5221f; border: none; padding: 0.6rem 0.9rem; border-radius: 8px; font-weight: 600; cursor: pointer; margin-right: auto; }
-  `]
+  styleUrl: './expense-detail.component.css'
 })
 export class ExpenseDetailComponent implements OnInit, OnDestroy {
   readonly uuid = input<string>();
@@ -77,12 +48,14 @@ export class ExpenseDetailComponent implements OnInit, OnDestroy {
   readonly photoPreviewUrl = signal<string | null>(null);
   readonly loadingDrivePhoto = signal(false);
   readonly saving = signal(false);
+  readonly deleting = signal(false);
+  readonly showDeleteModal = signal(false);
+  readonly showFullImage = signal(false);
 
   // Signals del modal de API Key
   readonly showApiKeyModal = signal(false);
   readonly apiKeyInput = signal('');
   readonly showApiKeyText = signal(false);
-  private captureAfterKeySave = false;
 
   private newPhotoBlob: Blob | null = null;
   private createdObjectUrl: string | null = null;
@@ -91,7 +64,24 @@ export class ExpenseDetailComponent implements OnInit, OnDestroy {
     this.personasDividir() > 0 ? this.gastoTotal() / this.personasDividir() : this.gastoTotal()
   );
 
+  readonly isFormValid = computed(() => {
+    const hasFecha = this.fecha().trim().length > 0;
+    const hasHora = this.hora().trim().length > 0;
+    const hasLugar = this.lugar().trim().length > 0;
+    const hasTipoGasto = Boolean(this.tipoGasto());
+    const hasGastoTotal = Number(this.gastoTotal()) > 0;
+
+    return hasFecha && hasHora && hasLugar && hasTipoGasto && hasGastoTotal;
+  });
+
   async ngOnInit() {
+    // Si está online y aún no tiene clave local, intentamos recuperarla de Drive por si la guardó en otro dispositivo
+    if (!this.gemini.hasCustomApiKey() && navigator.onLine) {
+      this.getDriveTokenSafe().then(token => {
+        if (token) this.gemini.loadKeyFromDrive(token);
+      });
+    }
+
     const existingUuid = this.uuid();
     if (!existingUuid) return;
 
@@ -127,103 +117,74 @@ export class ExpenseDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  openApiKeyModal(captureAfter: boolean): void {
-    this.captureAfterKeySave = captureAfter;
-    this.apiKeyInput.set(this.gemini.getApiKey());
+  ngOnDestroy(): void {
+    if (this.createdObjectUrl) {
+      URL.revokeObjectURL(this.createdObjectUrl);
+    }
+  }
+
+  openApiKeyModal(): void {
+    this.apiKeyInput.set(this.gemini.getCustomApiKey());
     this.showApiKeyText.set(false);
     this.showApiKeyModal.set(true);
   }
 
   closeApiKeyModal(): void {
     this.showApiKeyModal.set(false);
-    this.captureAfterKeySave = false;
   }
 
   async saveApiKey(): Promise<void> {
-    this.gemini.setApiKey(this.apiKeyInput());
-    const shouldCapture = this.captureAfterKeySave;
+    const token = await this.getDriveTokenSafe();
+    await this.gemini.setCustomApiKey(this.apiKeyInput(), token);
     this.closeApiKeyModal();
-
-    if (shouldCapture) {
-      await this.executeCaptureAndAnalyze();
-    }
   }
 
-  clearApiKey(): void {
-    this.gemini.setApiKey('');
+  async clearApiKey(): Promise<void> {
+    const token = await this.getDriveTokenSafe();
+    await this.gemini.setCustomApiKey('', token);
     this.apiKeyInput.set('');
     this.closeApiKeyModal();
   }
 
-  async takePhotoAndAnalyze() {
-    // Si no hay API Key configurada, abrir primero el modal
-    if (!this.gemini.hasApiKey()) {
-      this.openApiKeyModal(true);
+  async takePhotoAndAnalyze(): Promise<void> {
+    // Siempre permitimos sacar y adjuntar la foto al gasto, aunque se haya superado el límite gratuito de IA
+    const result = await this.camera.captureReceipt();
+    if (!result?.blob) return;
+
+    this.newPhotoBlob = result.blob;
+    this.setPreviewFromBlob(result.blob);
+
+    // Si superó las fotos gratuitas diarias y no tiene clave propia, no llamamos a Gemini
+    // (El aviso rojo en la UI ya le indica que pulse para configurar su clave)
+    if (!this.gemini.canAnalyze()) {
       return;
     }
 
-    await this.executeCaptureAndAnalyze();
-  }
+    const parsed = await this.gemini.analyzeReceipt(result.blob, this.transloco.getActiveLang());
+    if (!parsed) return;
 
-  private async executeCaptureAndAnalyze() {
-    const result = await this.camera.captureReceipt();
-    if (!result) return;
-
-    this.newPhotoBlob = result.blob;
-    this.nombreArchivo.set(result.fileName);
-    this.photoPreviewUrl.set(result.previewUrl);
-
-    if (navigator.onLine && this.gemini.hasApiKey()) {
-      const lang = this.transloco.getActiveLang();
-      const parsed = await this.gemini.analyzeReceipt(result.blob, lang);
-      if (parsed) {
-        if (parsed.fecha) this.fecha.set(parsed.fecha);
-        if (parsed.hora) this.hora.set(parsed.hora);
-        if (parsed.lugar) this.lugar.set(parsed.lugar);
-        if (parsed.gastoTotal != null) this.gastoTotal.set(parsed.gastoTotal);
-        if (parsed.impuestos != null) this.impuestos.set(parsed.impuestos);
-        if (parsed.tipoGasto) this.tipoGasto.set(parsed.tipoGasto);
-        if (parsed.notas) this.notas.set(parsed.notas);
-      }
+    if (parsed.fecha) this.fecha.set(parsed.fecha);
+    if (parsed.hora) this.hora.set(parsed.hora);
+    if (parsed.lugar) this.lugar.set(parsed.lugar);
+    if (parsed.gastoTotal !== null && parsed.gastoTotal !== undefined) {
+      this.gastoTotal.set(parsed.gastoTotal);
     }
+    if (parsed.impuestos !== null && parsed.impuestos !== undefined) {
+      this.impuestos.set(parsed.impuestos);
+    }
+    if (parsed.tipoGasto) this.tipoGasto.set(parsed.tipoGasto);
+    if (parsed.notas) this.notas.set(parsed.notas);
   }
 
-  async save() {
-    if (this.saving()) return;
-    this.saving.set(true);
-
+  private async getDriveTokenSafe(): Promise<string | undefined> {
+    if (!navigator.onLine) return undefined;
     try {
-      const expenseUuid = this.uuid() || crypto.randomUUID();
-      const expense: Expense = {
-        uuid: expenseUuid,
-        fecha: this.fecha(),
-        hora: this.hora(),
-        lugar: this.lugar().trim(),
-        tipoGasto: this.tipoGasto(),
-        gastoTotal: this.gastoTotal(),
-        impuestos: this.impuestos(),
-        personasDividir: this.personasDividir(),
-        notas: this.notas().trim(),
-        nombreArchivo: this.nombreArchivo() || undefined,
-        driveFileId: this.driveFileId(),
-        sincronizado: 0
-      };
-
-      this.sync.saveAndSyncExpense(expense, this.newPhotoBlob).catch(err =>
-        console.warn('Sync en segundo plano falló:', err)
-      );
-
-      await this.router.navigate(['/expenses']);
-    } finally {
-      this.saving.set(false);
+      return await this.auth.getValidAccessToken();
+    } catch {
+      return undefined;
     }
   }
 
-  ngOnDestroy(): void {
-    if (this.createdObjectUrl) {
-      URL.revokeObjectURL(this.createdObjectUrl);
-    }
-  }
   private setPreviewFromBlob(blob: Blob): void {
     if (this.createdObjectUrl) {
       URL.revokeObjectURL(this.createdObjectUrl);
@@ -231,10 +192,103 @@ export class ExpenseDetailComponent implements OnInit, OnDestroy {
     this.createdObjectUrl = URL.createObjectURL(blob);
     this.photoPreviewUrl.set(this.createdObjectUrl);
   }
+
   private todayIso(): string {
     return new Date().toISOString().split('T')[0];
   }
+
   private nowTime(): string {
-    return new Date().toTimeString().slice(0, 5);
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   }
+
+  changePeople(delta: number): void {
+    this.personasDividir.update(current => Math.max(1, current + delta));
+  }
+  decrementPeople(): void {
+    this.personasDividir.update(v => Math.max(1, v - 1));
+  }
+
+  incrementPeople(): void {
+    this.personasDividir.update(v => v + 1);
+  }
+
+  async save(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+
+    try {
+      const gastoUuid = this.uuid() || crypto.randomUUID();
+
+      // Formato: Ticket_20261201_1756.jpg
+      const cleanDate = this.fecha().replace(/-/g, '');
+      const cleanTime = this.hora().replace(/:/g, '');
+      const fileName = this.newPhotoBlob
+        ? (this.nombreArchivo() || `Ticket_${cleanDate}_${cleanTime}.jpg`)
+        : this.nombreArchivo();
+
+      const expense: Expense = {
+        uuid: gastoUuid,
+        fecha: this.fecha(),
+        hora: this.hora(),
+        lugar: this.lugar().trim(),
+        tipoGasto: this.tipoGasto(),
+        gastoTotal: Number(this.gastoTotal()) || 0,
+        impuestos: Number(this.impuestos()) || 0,
+        personasDividir: Math.max(1, Number(this.personasDividir()) || 1),
+        notas: this.notas().trim(),
+        nombreArchivo: fileName,
+        driveFileId: this.driveFileId(),
+        sincronizado: 0
+      };
+
+      await this.sync.saveAndSyncExpense(expense, this.newPhotoBlob);
+      await this.router.navigate(['/expenses']);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+  askDeleteExpense(): void {
+    if (!this.uuid() || this.deleting()) return;
+    this.showDeleteModal.set(true);
+  }
+
+  cancelDelete(): void {
+    if (this.deleting()) return;
+    this.showDeleteModal.set(false);
+  }
+
+  async confirmDelete(): Promise<void> {
+    const existingUuid = this.uuid();
+    if (!existingUuid || this.deleting()) return;
+
+    this.deleting.set(true);
+    try {
+      const expense: Expense = {
+        uuid: existingUuid,
+        fecha: this.fecha(),
+        hora: this.hora(),
+        lugar: this.lugar().trim(),
+        tipoGasto: this.tipoGasto(),
+        gastoTotal: Number(this.gastoTotal()) || 0,
+        impuestos: Number(this.impuestos()) || 0,
+        personasDividir: Math.max(1, Number(this.personasDividir()) || 1),
+        notas: this.notas().trim(),
+        nombreArchivo: this.nombreArchivo(),
+        driveFileId: this.driveFileId(),
+        sincronizado: 0
+      };
+
+      await this.sync.deleteExpense(expense);
+      this.showDeleteModal.set(false);
+      await this.router.navigate(['/expenses']);
+    } finally {
+      this.deleting.set(false);
+    }
+  }
+
+
+
+
 }
+
