@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ExpenseCategory } from '../models/expense.model';
 
@@ -34,10 +34,11 @@ export class GeminiAiService {
   private http = inject(HttpClient);
 
   // ==========================================
-  // CONFIGURACIÓN FÁCIL DE ACTUALIZAR
+  // CONFIGURACIÓN SEGURA (Sin API Key en el código)
   // ==========================================
-  private readonly MAX_FREE_PHOTOS_PER_DAY = 25;
-  private readonly DEFAULT_GEMINI_API_KEY = 'AIzaSyDUR5qxwIE21Sei-vg857T-VAHdffAgk60';
+  private readonly MAX_FREE_PHOTOS_PER_DAY = 10;
+  // IMPORTANTE: Reemplaza esta URL con la de tu Worker real cuando lo despliegues
+  private readonly PROXY_URL = 'https://gemini-proxy.alalarasturias.workers.dev';
   // ==========================================
 
   private readonly storageKey = 'gemini_custom_api_key';
@@ -72,15 +73,14 @@ export class GeminiAiService {
     return localStorage.getItem(this.storageKey) || '';
   }
 
-  private getActiveApiKey(): string | null {
-    const customKey = this.getCustomApiKey();
-    if (customKey) return customKey;
-
-    if (this.freePhotosUsedToday() < this.MAX_FREE_PHOTOS_PER_DAY) {
-      return this.DEFAULT_GEMINI_API_KEY;
+  private getOrCreateDeviceId(): string {
+    const key = 'app_device_id';
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(key, id);
     }
-
-    return null;
+    return id;
   }
 
   /**
@@ -94,10 +94,8 @@ export class GeminiAiService {
       localStorage.setItem(this.storageKey, clean);
       this.hasCustomApiKey.set(true);
     } else {
-      // Al borrar la clave vuelve al comportamiento por defecto
       localStorage.removeItem(this.storageKey);
       this.hasCustomApiKey.set(false);
-      // Refrescamos el contador de hoy (mantiene el límite diario normal)
       this.freePhotosUsedToday.set(this.getTodayUsageCount());
     }
 
@@ -119,7 +117,6 @@ export class GeminiAiService {
 
       const parsed: DailyUsage = JSON.parse(raw);
       if (parsed.date !== this.getTodayDateString()) {
-        // Es un día nuevo, reiniciar contador
         this.saveTodayUsageCount(0);
         return 0;
       }
@@ -146,19 +143,17 @@ export class GeminiAiService {
   // --- ANÁLISIS CON GEMINI ---
 
   async analyzeReceipt(imageBlob: Blob, lang: string = 'es'): Promise<ParsedReceipt | null> {
-    const apiKey = this.getActiveApiKey();
-
-    if (!apiKey) {
+    if (!this.canAnalyze()) {
       console.warn('Límite diario de fotos gratuitas alcanzado y sin clave personalizada.');
       return null;
     }
 
-    const usingDefaultKey = !this.hasCustomApiKey();
+    const customKey = this.getCustomApiKey();
+    const usingFreeTier = !customKey;
     this.isAnalyzing.set(true);
 
     try {
       const base64Image = await this.blobToBase64(imageBlob);
-      const url = `https://${this.subdomain}.${this.domain}${this.path}?key=${apiKey}`;
       const languageName = lang === 'en' ? 'English' : 'Spanish';
 
       const prompt = `
@@ -193,19 +188,33 @@ export class GeminiAiService {
         }
       };
 
-      const response: any = await firstValueFrom(this.http.post(url, payload));
-      const rawJson = response?.candidates?.[0]?.content?.parts?.[0]?.text;
+      let response: any;
 
+      if (usingFreeTier) {
+        // 1. MODO GRATUITO (10/día): Pasa por tu Proxy seguro con el ID del dispositivo
+        const deviceId = this.getOrCreateDeviceId();
+        const headers = new HttpHeaders({ 'X-Device-Id': deviceId });
+        response = await firstValueFrom(this.http.post(this.PROXY_URL, payload, { headers }));
+      } else {
+        // 2. MODO CLAVE PROPIA: Va directo a Google sin gastar tu cuota ni pasar por tu servidor
+        const url = `https://${this.subdomain}.${this.domain}${this.path}?key=${customKey}`;
+        response = await firstValueFrom(this.http.post(url, payload));
+      }
+
+      const rawJson = response?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawJson) return null;
 
-      // Solo descontamos del cupo gratuito si el análisis fue exitoso y usó la clave por defecto
-      if (usingDefaultKey) {
+      if (usingFreeTier) {
         this.incrementFreeUsage();
       }
 
       const data = JSON.parse(rawJson) as GeminiRawReceipt;
       return this.mapToParsedReceipt(data);
+
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 429) {
+        this.saveTodayUsageCount(this.MAX_FREE_PHOTOS_PER_DAY);
+      }
       console.error('Error al analizar el ticket con Gemini:', error);
       return null;
     } finally {
@@ -295,31 +304,45 @@ export class GeminiAiService {
     }
   }
 
-  // --- HELPERS ---
 
-  private mapToParsedReceipt(data: GeminiRawReceipt): ParsedReceipt {
-    return {
-      fecha: data.Date ?? null,
-      hora: data.Time ?? null,
-      lugar: data.Merchant ?? null,
-      gastoTotal: data.TotalAmount ?? null,
-      impuestos: data.TaxAmount ?? 0,
-      tipoGasto: this.mapCategory(data.Category),
-      notas: data.Notes ?? null
-    };
-  }
-  private mapCategory(category?: string | null): ExpenseCategory {
-    if (!category) return 'OTHER';
-    const upper = category.trim().toUpperCase();
-    const validCategories: ExpenseCategory[] = ['FOOD', 'PARKING', 'FLIGHT', 'HOTEL', 'TRANSPORT', 'OTHER'];
-    return validCategories.includes(upper as ExpenseCategory) ? (upper as ExpenseCategory) : 'OTHER';
-  }
+  // --- UTILIDADES PRIVADAS ---
+
   private blobToBase64(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        const base64 = dataUrl.split(',')[1];
+        resolve(base64);
+      };
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
+  }
+  private mapToParsedReceipt(raw: GeminiRawReceipt): ParsedReceipt {
+    const validCategories: ExpenseCategory[] = [
+      'FOOD',
+      'PARKING',
+      'FLIGHT',
+      'HOTEL',
+      'TRANSPORT',
+      'OTHER'
+    ];
+
+    const normalized = raw.Category?.trim().toUpperCase() as ExpenseCategory;
+    const category: ExpenseCategory =
+      normalized && validCategories.includes(normalized)
+        ? normalized
+        : 'OTHER';
+
+    return {
+      fecha: raw.Date ?? null,
+      hora: raw.Time ?? null,
+      lugar: raw.Merchant ?? null,
+      gastoTotal: typeof raw.TotalAmount === 'number' ? raw.TotalAmount : null,
+      impuestos: typeof raw.TaxAmount === 'number' ? raw.TaxAmount : 0,
+      tipoGasto: category,
+      notas: raw.Notes ?? null
+    };
   }
 }

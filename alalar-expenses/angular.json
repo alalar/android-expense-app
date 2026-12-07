@@ -59,6 +59,14 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "prebundle": {
+              "exclude": [
+                "@ionic/pwa-elements",
+                "@capacitor/camera"
+              ]
+            }
+          },
           "configurations": {
             "production": {
               "buildTarget": "alalar-expenses:build:production"
