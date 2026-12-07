@@ -51,3 +51,7 @@ yarn-error.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# -- api key --
+alalar-expenses/src/enviornments/environment.example.ts
+alalar-expenses/src/enviornments/environment.ts
